@@ -24,10 +24,6 @@
   "eslintConfig": {
     "extends": "react-app"
   },
-  "overrides": {
-  "http-deceiver": "^1.2.7",
-  "spdy": "^4.0.2"
-  },
   "browserslist": [
     ">0.2%",
     "not dead",

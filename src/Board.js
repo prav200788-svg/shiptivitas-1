@@ -7,12 +7,11 @@ import './Board.css';
 export default class Board extends React.Component {
   constructor(props) {
     super(props);
-    const clients = this.getClients();
     this.state = {
       clients: {
-        backlog: clients.filter(client => !client.status || client.status === 'backlog'),
-        inProgress: clients.filter(client => client.status && client.status === 'in-progress'),
-        complete: clients.filter(client => client.status && client.status === 'complete'),
+        backlog: [],
+        inProgress: [],
+        complete: [],
       }
     };
     this.swimlanes = {
@@ -23,6 +22,8 @@ export default class Board extends React.Component {
   }
 
   componentDidMount() {
+    this.fetchClients();
+
     this.drake = Dragula([
       this.swimlanes.backlog.current,
       this.swimlanes.inProgress.current,
@@ -37,53 +38,59 @@ export default class Board extends React.Component {
         lane = 'complete';
       }
 
-      // Update card class for immediate color change
-      el.className = 'Card';
-      if (lane === 'backlog') {
-        el.classList.add('Card-grey');
-      } else if (lane === 'in-progress') {
-        el.classList.add('Card-blue');
-      } else if (lane === 'complete') {
-        el.classList.add('Card-green');
-      }
-      el.setAttribute('data-status', lane);
+      // Card ki ID aur nayi position (priority) nikalein
+      const cardId = el.getAttribute('data-id');
+      const cardsInLane = Array.from(target.children);
+      const newPriority = cardsInLane.indexOf(el) + 1;
+
+      // Dragula ke DOM change ko rok kar React state ko update karne dein
+      this.drake.cancel(true);
+
+      // Backend database mein update bhejein
+      this.updateClient(cardId, lane, newPriority);
     });
+  }
+
+  fetchClients() {
+    fetch('http://localhost:3001/api/v1/clients')
+      .then(res => res.json())
+      .then(data => {
+        data.sort((a, b) => a.priority - b.priority);
+        this.setState({
+          clients: {
+            backlog: data.filter(c => c.status === 'backlog'),
+            inProgress: data.filter(c => c.status === 'in-progress'),
+            complete: data.filter(c => c.status === 'complete'),
+          }
+        });
+      })
+      .catch(err => console.error('Error fetching clients:', err));
+  }
+
+  updateClient(id, status, priority) {
+    fetch(`http://localhost:3001/api/v1/clients/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status, priority }),
+    })
+      .then(res => res.json())
+      .then(data => {
+        data.sort((a, b) => a.priority - b.priority);
+        this.setState({
+          clients: {
+            backlog: data.filter(c => c.status === 'backlog'),
+            inProgress: data.filter(c => c.status === 'in-progress'),
+            complete: data.filter(c => c.status === 'complete'),
+          }
+        });
+      })
+      .catch(err => console.error('Error updating client:', err));
   }
 
   componentWillUnmount() {
     if (this.drake) {
       this.drake.destroy();
     }
-  }
-
-  getClients() {
-    return [
-      ['1','Stark, White and Abbott','Cloned Optimal Architecture', 'backlog'],
-      ['2','Wiza LLC','Exclusive Bandwidth-Monitored Implementation', 'backlog'],
-      ['3','Nolan LLC','Vision-Oriented 4Thgeneration Graphicaluserinterface', 'backlog'],
-      ['4','Thompson PLC','Streamlined Regional Knowledgeuser', 'backlog'],
-      ['5','Walker-Williamson','Team-Oriented 6Thgeneration Matrix', 'backlog'],
-      ['6','Boehm and Sons','Automated Systematic Paradigm', 'backlog'],
-      ['7','Runolfsson, Hegmann and Block','Integrated Transitional Strategy', 'backlog'],
-      ['8','Schumm-Labadie','Operative Heuristic Challenge', 'backlog'],
-      ['9','Kohler Group','Re-Contextualized Multi-Tasking Attitude', 'backlog'],
-      ['10','Romaguera Inc','Managed Foreground Toolset', 'backlog'],
-      ['11','Reilly-King','Future-Proofed Interactive Toolset', 'backlog'],
-      ['12','Emard, Champlin and Runolfsdottir','Devolved Needs-Based Capability', 'backlog'],
-      ['13','Fritsch, Cronin and Wolff','Open-Source 3Rdgeneration Website', 'backlog'],
-      ['14','Borer LLC','Profit-Focused Incremental Orchestration', 'backlog'],
-      ['15','Emmerich-Ankunding','User-Centric Stable Extranet', 'backlog'],
-      ['16','Willms-Abbott','Progressive Bandwidth-Monitored Access', 'backlog'],
-      ['17','Brekke PLC','Intuitive User-Facing Customerloyalty', 'backlog'],
-      ['18','Bins, Toy and Klocko','Integrated Assymetric Software', 'backlog'],
-      ['19','Hodkiewicz-Hayes','Programmable Systematic Securedline', 'backlog'],
-      ['20','Murphy, Lang and Ferry','Organized Explicit Access', 'backlog'],
-    ].map(companyDetails => ({
-      id: companyDetails[0],
-      name: companyDetails[1],
-      description: companyDetails[2],
-      status: companyDetails[3],
-    }));
   }
 
   renderSwimlane(name, clients, ref) {
